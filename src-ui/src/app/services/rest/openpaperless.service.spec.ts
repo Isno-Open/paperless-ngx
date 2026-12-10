@@ -38,6 +38,23 @@ describe('OpenPaperlessService', () => {
       http.expectOne({ method: 'PUT', url: `${base}free/enabled/` }).request
         .body
     ).toEqual({ enabled: true })
+    service
+      .setClassification('free', {
+        correspondent: null,
+        document_type: null,
+        tags: [],
+        storage_path: null,
+        owner: 1,
+        view_users: [],
+        view_groups: [],
+        change_users: [],
+        change_groups: [],
+      })
+      .subscribe()
+    expect(
+      http.expectOne({ method: 'PUT', url: `${base}free/classification/` })
+        .request.body.owner
+    ).toBe(1)
     service.run('free').subscribe()
     http.expectOne({ method: 'POST', url: `${base}free/run/` })
     service.sendCode('free', '42').subscribe()
