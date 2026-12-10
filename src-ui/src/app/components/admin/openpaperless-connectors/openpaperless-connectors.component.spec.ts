@@ -84,6 +84,26 @@ describe('OpenPaperlessConnectorsComponent', () => {
     expect(component.codeInput['free']).toBe('')
   })
 
+  it('shows a link to validate instead of a code field', () => {
+    const prompt =
+      "Validez l'accès, puis confirmez ici : https://ovh/valider?t=1"
+    start([{ ...free, running: true, code_prompt: prompt }])
+    const send = jest
+      .spyOn(service, 'sendCode')
+      .mockReturnValue(of({ accepted: true }))
+    jest.spyOn(toast, 'showInfo').mockImplementation(() => {})
+    const link = fixture.debugElement.query(By.css('a[target="_blank"]'))
+    expect(link.nativeElement.getAttribute('href')).toBe(
+      'https://ovh/valider?t=1'
+    )
+    expect(fixture.debugElement.query(By.css('input[name="code"]'))).toBeNull()
+    expect(component.promptText(prompt)).toBe(
+      "Validez l'accès, puis confirmez ici"
+    )
+    component.confirm(free)
+    expect(send).toHaveBeenCalledWith('free', 'ok')
+  })
+
   it('does not send an empty code', () => {
     start([free])
     const send = jest.spyOn(service, 'sendCode')

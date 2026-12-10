@@ -46,12 +46,20 @@
       </div>
 
       @if (c.code_prompt) {
-        <form class="alert alert-warning mt-3 mb-0 d-flex flex-wrap align-items-center gap-2" (ngSubmit)="sendCode(c)">
-          <span class="me-2">{{ c.code_prompt }}</span>
-          <input class="form-control form-control-sm w-auto" name="code" autocomplete="one-time-code" inputmode="numeric"
-            [(ngModel)]="codeInput[c.id]" i18n-placeholder placeholder="Security code">
-          <button class="btn btn-sm btn-warning" type="submit" i18n>Send code</button>
-        </form>
+        @if (promptLink(c.code_prompt); as link) {
+          <div class="alert alert-warning mt-3 mb-0 d-flex flex-wrap align-items-center gap-2">
+            <span class="me-2">{{ promptText(c.code_prompt) }}</span>
+            <a class="btn btn-sm btn-outline-dark" [href]="link" target="_blank" rel="noopener noreferrer" i18n>Open the validation page</a>
+            <button class="btn btn-sm btn-warning" type="button" (click)="confirm(c)" i18n>It is validated</button>
+          </div>
+        } @else {
+          <form class="alert alert-warning mt-3 mb-0 d-flex flex-wrap align-items-center gap-2" (ngSubmit)="sendCode(c)">
+            <span class="me-2">{{ c.code_prompt }}</span>
+            <input class="form-control form-control-sm w-auto" name="code" autocomplete="one-time-code" inputmode="numeric"
+              [(ngModel)]="codeInput[c.id]" i18n-placeholder placeholder="Security code">
+            <button class="btn btn-sm btn-warning" type="submit" i18n>Send code</button>
+          </form>
+        }
       }
 
       @if (editing() === c.id) {

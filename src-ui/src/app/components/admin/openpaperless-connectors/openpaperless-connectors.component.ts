@@ -58,6 +58,21 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
     this.unsubscribe.complete()
   }
 
+  /** A prompt that carries a link asks the user to validate something, not to type a code. */
+  promptLink(prompt: string | null): string | null {
+    return prompt?.match(/https?:\/\/\S+/)?.[0] ?? null
+  }
+
+  promptText(prompt: string): string {
+    const link = this.promptLink(prompt)
+    return link ? prompt.replace(link, '').replace(/[\s:]+$/, '') : prompt
+  }
+
+  confirm(c: OpenPaperlessConnector): void {
+    this.codeInput[c.id] = 'ok'
+    this.sendCode(c)
+  }
+
   isSecret(key: string): boolean {
     return key.includes('password') || key.includes('secret')
   }
