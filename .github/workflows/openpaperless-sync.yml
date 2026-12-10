@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
+      # Pushing upstream changes to .github/workflows needs a token with the "workflow"
+      # permission, which github.token never has. See OPENPAPERLESS.md.
+      PUSH_TOKEN: ${{ secrets.SYNC_TOKEN }}
       UPSTREAM: paperless-ngx/paperless-ngx
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,7 +41,10 @@ jobs:
           branch="sync/$latest"
           title_pr="Paperless-ngx $latest"
           title_issue="Merge conflict with Paperless-ngx $latest"
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          remote="https://x-access-token:${PUSH_TOKEN:-$GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if [ -z "${PUSH_TOKEN:-}" ] && ! git diff --quiet "$base" "$latest" -- .github/workflows 2>/dev/null; then
+            echo "::warning::upstream changes .github/workflows: the push will fail without the SYNC_TOKEN secret"
+          fi
           git config user.name "openpaperless-sync"
           git config user.email "openpaperless-sync@users.noreply.github.com"
           if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
