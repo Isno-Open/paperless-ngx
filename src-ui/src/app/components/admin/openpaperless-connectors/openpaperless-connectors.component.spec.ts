@@ -328,6 +328,58 @@ describe('OpenPaperlessConnectorsComponent', () => {
     expect(err).toHaveBeenCalledTimes(5)
   })
 
+  it('keeps refreshing after a failed refresh', () => {
+    jest.useFakeTimers()
+    setup()
+    const list = jest
+      .spyOn(service, 'list')
+      .mockReturnValueOnce(
+        throwError(() => ({
+          error: { detail: 'OpenPaperless is unreachable.' },
+        }))
+      )
+      .mockReturnValue(of([free]))
+    fixture = TestBed.createComponent(OpenPaperlessConnectorsComponent)
+    component = fixture.componentInstance
+    fixture.detectChanges()
+    expect(component.error()).toBe('OpenPaperless is unreachable.')
+    jest.advanceTimersByTime(5000)
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(component.error()).toBeNull()
+    expect(component.connectors()).toEqual([free])
+    component.ngOnDestroy()
+    jest.useRealTimers()
+  })
+
+  it('puts the switch back when enabling fails', () => {
+    setup()
+    start([{ ...free, enabled: false }])
+    jest.spyOn(toast, 'showError').mockImplementation(() => {})
+    jest
+      .spyOn(service, 'setEnabled')
+      .mockReturnValue(throwError(() => new Error('x')))
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.checked = true // what the browser shows after the click
+    component.setEnabled({ ...free, enabled: false }, true, input)
+    expect(input.checked).toBe(false)
+  })
+
+  it('keeps the filing panel usable when users or groups cannot be read', () => {
+    setup()
+    jest
+      .spyOn(TestBed.inject(UserService), 'listAll')
+      .mockReturnValue(throwError(() => ({ status: 403 })))
+    jest
+      .spyOn(TestBed.inject(GroupService), 'listAll')
+      .mockReturnValue(throwError(() => ({ status: 403 })))
+    start([free])
+    component.openClassification(free)
+    expect(component.choices().users).toEqual([])
+    expect(component.choices().groups).toEqual([])
+    expect(component.choices().tags).toEqual([{ id: 3, name: 'Abonnements' }])
+  })
+
   it('hides secret values', () => {
     setup()
     start([free])

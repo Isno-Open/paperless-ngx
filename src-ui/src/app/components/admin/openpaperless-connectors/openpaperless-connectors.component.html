@@ -159,7 +159,7 @@
         <div class="card-footer bg-transparent d-flex flex-wrap align-items-center gap-2">
           <div class="form-check form-switch m-0 me-auto">
             <input class="form-check-input" type="checkbox" role="switch" [id]="'enable-' + c.id"
-              [checked]="c.enabled" [disabled]="!c.configured" (change)="setEnabled(c, $any($event.target).checked)">
+              [checked]="c.enabled" [disabled]="!c.configured" (change)="setEnabled(c, $any($event.target).checked, $any($event.target))">
             <label class="form-check-label small" [for]="'enable-' + c.id">{{ t.enabled }}</label>
           </div>
           <div class="btn-group btn-group-sm">

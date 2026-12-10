@@ -10,10 +10,14 @@ import {
 import { FormsModule } from '@angular/forms'
 import { RouterModule } from '@angular/router'
 import {
+  EMPTY,
+  Observable,
   Subject,
+  catchError,
   forkJoin,
   interval,
   map,
+  of,
   startWith,
   switchMap,
   takeUntil,
@@ -112,22 +116,25 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
   codeInput: Record<string, string> = {}
 
   ngOnInit(): void {
+    // An error on one refresh must not stop the next ones: the service may be restarting.
     interval(REFRESH_MS)
       .pipe(
         startWith(0),
-        switchMap(() => this.service.list()),
+        switchMap(() =>
+          this.service.list().pipe(
+            catchError((e) => {
+              this.error.set(e.error?.detail ?? this.t.unreachable)
+              this.loading.set(false)
+              return EMPTY
+            })
+          )
+        ),
         takeUntil(this.unsubscribe)
       )
-      .subscribe({
-        next: (list) => {
-          this.connectors.set(list)
-          this.error.set(null)
-          this.loading.set(false)
-        },
-        error: (e) => {
-          this.error.set(e.error?.detail ?? this.t.unreachable)
-          this.loading.set(false)
-        },
+      .subscribe((list) => {
+        this.connectors.set(list)
+        this.error.set(null)
+        this.loading.set(false)
       })
   }
 
@@ -193,21 +200,28 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
   private loadChoices(): void {
     const names = <T extends { id?: number; name?: string }>(r: Results<T>) =>
       r.results.map((o) => ({ id: o.id, name: o.name ?? String(o.id) }))
+    // Each list on its own: a staff user may lack the right to read users or groups; the
+    // other fields must stay editable, with that list simply empty.
+    const orEmpty = (list: Observable<{ id: number; name: string }[]>) =>
+      list.pipe(catchError(() => of([] as { id: number; name: string }[])))
     forkJoin({
-      correspondents: this.correspondentService.listAll().pipe(map(names)),
-      documentTypes: this.documentTypeService.listAll().pipe(map(names)),
-      tags: this.tagService.listAll().pipe(map(names)),
-      storagePaths: this.storagePathService.listAll().pipe(map(names)),
-      users: this.userService
-        .listAll()
-        .pipe(
-          map((r) => r.results.map((u) => ({ id: u.id, name: u.username })))
-        ),
-      groups: this.groupService.listAll().pipe(map(names)),
-    }).subscribe({
-      next: (choices) => this.choices.set(choices),
-      error: (e) => this.toastService.showError(this.t.choicesFailed, e),
-    })
+      correspondents: orEmpty(
+        this.correspondentService.listAll().pipe(map(names))
+      ),
+      documentTypes: orEmpty(
+        this.documentTypeService.listAll().pipe(map(names))
+      ),
+      tags: orEmpty(this.tagService.listAll().pipe(map(names))),
+      storagePaths: orEmpty(this.storagePathService.listAll().pipe(map(names))),
+      users: orEmpty(
+        this.userService
+          .listAll()
+          .pipe(
+            map((r) => r.results.map((u) => ({ id: u.id, name: u.username })))
+          )
+      ),
+      groups: orEmpty(this.groupService.listAll().pipe(map(names))),
+    }).subscribe((choices) => this.choices.set(choices))
   }
 
   saveCredentials(c: OpenPaperlessConnector): void {
@@ -235,10 +249,19 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
     })
   }
 
-  setEnabled(c: OpenPaperlessConnector, enabled: boolean): void {
+  setEnabled(
+    c: OpenPaperlessConnector,
+    enabled: boolean,
+    input?: HTMLInputElement
+  ): void {
     this.service.setEnabled(c.id, enabled).subscribe({
       next: (updated) => this.replace(updated),
-      error: (e) => this.toastService.showError(this.t.saveFailed, e),
+      error: (e) => {
+        // The browser already flipped the switch; the model did not change, so Angular will
+        // not repaint it: put it back by hand.
+        if (input) input.checked = c.enabled
+        this.toastService.showError(this.t.saveFailed, e)
+      },
     })
   }
 
