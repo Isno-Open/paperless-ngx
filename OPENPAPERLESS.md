@@ -1,44 +1,43 @@
-# Fork OpenPaperless de Paperless-ngx
+# OpenPaperless fork of Paperless-ngx
 
-Ce dépôt est Paperless-ngx, plus une page **Connecteurs** qui pilote
-[OpenPaperless](https://github.com/Isno-Open/OpenPaperless) : les collecteurs qui vont
-chercher les factures dans les espaces clients des fournisseurs.
+This repository is Paperless-ngx plus a **Connectors** page that drives
+[OpenPaperless](https://github.com/Isno-Open/OpenPaperless): collectors that fetch
+invoices from the customer portals of utilities and service providers.
 
 ## Branches
 
-| Branche | Rôle |
-|---|---|
-| `openpaperless` | branche par défaut : la dernière version de Paperless-ngx plus nos changements |
-| `dev`, `main` | copies de l'amont, jamais modifiées ici |
-| `sync/vX.Y.Z` | proposition de mise à jour vers une nouvelle version de l'amont |
+| Branch          | Role                                                                   |
+| --------------- | ---------------------------------------------------------------------- |
+| `openpaperless` | default branch: the latest Paperless-ngx release plus our changes      |
+| `dev`, `main`   | upstream copies, never modified here                                   |
+| `sync/vX.Y.Z`   | proposed update to a new upstream release, opened by the sync workflow |
 
-`.openpaperless-base` contient la version de Paperless-ngx sur laquelle repose
-`openpaperless`.
+`.openpaperless-base` holds the Paperless-ngx release `openpaperless` is built on.
 
-## Suivre les versions de Paperless-ngx
+## Following upstream releases
 
-Le workflow `openpaperless-sync` regarde chaque lundi (ou à la demande) la dernière
-version publiée de Paperless-ngx. Si elle est plus récente que `.openpaperless-base` :
+The `openpaperless-sync` workflow runs every Monday (or on demand) and compares the
+latest Paperless-ngx release with `.openpaperless-base`. When upstream is newer:
 
-1. il crée `sync/<version>` à partir de `openpaperless` et y fusionne l'étiquette amont ;
-2. sans conflit, il pousse la branche, lance les essais du backend et du frontend, et ouvre
-   une PR vers `openpaperless` ;
-3. en cas de conflit, il ouvre une issue qui liste les fichiers en conflit.
+1. it creates `sync/<release>` from `openpaperless` and merges the upstream tag into it;
+2. if the merge is clean, it pushes the branch, starts the backend and frontend tests on
+   it, and opens a pull request into `openpaperless`;
+3. if the merge conflicts, it opens one issue listing the conflicting files.
 
-Pour que les conflits restent rares, nos changements restent **petits et regroupés** :
-une page Angular, une entrée de menu, un module Django. Le reste du code amont n'est
-pas touché.
+Each run is idempotent: an existing `sync/<release>` branch is reused, an existing pull
+request or conflict issue is not duplicated.
 
-## Workflows de l'amont désactivés
+To keep conflicts rare, our changes stay **small and grouped**: one Angular page, one
+menu entry, one Django module. The rest of the upstream code is left untouched.
 
-Ils servent au projet Paperless-ngx lui-même et n'ont pas de sens ici : `crowdin`,
-`repo-maintenance`, `cleanup-tags`, `issue-bot`, `pr-bot`, `project-actions`,
-`translate-strings`, `ci-release`, `codeql-analysis`. Les essais (`ci-backend`,
-`ci-frontend`, `ci-lint`, `ci-docs`, `ci-static-analysis`) restent actifs.
+## Upstream workflows disabled here
 
-## Proposer en amont
+They serve the Paperless-ngx project itself: `crowdin`, `repo-maintenance`,
+`cleanup-tags`, `issue-bot`, `pr-bot`, `project-actions`, `translate-strings`,
+`ci-release`, `codeql-analysis`. The test and lint workflows stay enabled.
 
-L'idée sera proposée à l'équipe Paperless-ngx, dans une discussion « Feature Request » :
-un point d'entrée pour des modules de récupération de documents, sur le modèle de
-`paperless_ngx.parsers`, et la page qui va avec. Si elle est acceptée, ce fork n'aura
-plus de raison d'être.
+## Upstream proposal
+
+The idea will be proposed to the Paperless-ngx team as a feature request: an entry point
+for document-fetching plugins, modeled on `paperless_ngx.parsers`, plus the matching
+page. If it is accepted upstream, this fork has no reason to exist anymore.

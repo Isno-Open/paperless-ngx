@@ -1,81 +1,73 @@
 name: openpaperless-sync
-
-# Propose la mise à jour de la branche openpaperless vers la dernière version de
-# Paperless-ngx. Voir OPENPAPERLESS.md.
+# Proposes updating the openpaperless branch to the latest Paperless-ngx release.
+# See OPENPAPERLESS.md.
 on:
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
-
 permissions:
   contents: write
   pull-requests: write
   issues: write
   actions: write
-
+concurrency:
+  group: openpaperless-sync
+  cancel-in-progress: false
 jobs:
   sync:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
       UPSTREAM: paperless-ngx/paperless-ngx
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: openpaperless
           fetch-depth: 0
-      - name: Version amont
-        id: v
+          persist-credentials: false
+      - name: Sync with the latest upstream release
         run: |
+          set -euo pipefail
           latest=$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)
           base=$(cat .openpaperless-base)
-          echo "latest=$latest" >> "$GITHUB_OUTPUT"
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-          echo "amont $latest, base $base"
-          if [ "$latest" = "$base" ]; then echo "todo=false" >> "$GITHUB_OUTPUT"; else echo "todo=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Déjà proposée ?
-        if: steps.v.outputs.todo == 'true'
-        id: open
-        run: |
-          n=$(gh pr list --head "sync/${{ steps.v.outputs.latest }}" --state open --json number --jq length)
-          echo "exists=$([ "$n" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - name: Fusion de la version amont
-        if: steps.v.outputs.todo == 'true' && steps.open.outputs.exists == 'false'
-        id: merge
-        run: |
-          set -u
-          tag="${{ steps.v.outputs.latest }}"
+          echo "upstream $latest, base $base"
+          if [ "$latest" = "$base" ]; then
+            echo "up to date"
+            exit 0
+          fi
+          branch="sync/$latest"
+          title_pr="Paperless-ngx $latest"
+          title_issue="Merge conflict with Paperless-ngx $latest"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git config user.name "openpaperless-sync"
           git config user.email "openpaperless-sync@users.noreply.github.com"
-          git fetch --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$tag:refs/tags/$tag"
-          git checkout -b "sync/$tag"
-          if git merge --no-edit "$tag"; then
-            echo "$tag" > .openpaperless-base
-            git commit -am "Base Paperless-ngx $tag"
-            git push origin "sync/$tag"
-            echo "conflict=false" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            # A previous run already pushed the merge: reuse it instead of rebuilding it.
+            echo "reusing $branch"
           else
-            git diff --name-only --diff-filter=U > conflicts.txt
-            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            git fetch --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$latest:refs/tags/$latest"
+            git checkout -b "$branch"
+            if ! git merge --no-edit "$latest"; then
+              files=$(git diff --name-only --diff-filter=U | sed 's/^/- `/; s/$/`/')
+              git merge --abort
+              existing=$(gh issue list --state open --search "in:title \"$title_issue\"" --json number --jq 'length')
+              if [ "$existing" -eq 0 ]; then
+                printf 'Merging Paperless-ngx %s into openpaperless conflicts.\n\nFiles:\n%s\n' "$latest" "$files" > body.md
+                gh issue create --title "$title_issue" --body-file body.md
+              else
+                echo "conflict issue already open"
+              fi
+              exit 1
+            fi
+            echo "$latest" > .openpaperless-base
+            git commit -am "Paperless-ngx $latest"
+            git push "$remote" "$branch"
           fi
-      - name: Essais et PR
-        if: steps.merge.outputs.conflict == 'false'
-        run: |
-          tag="${{ steps.v.outputs.latest }}"
-          # Un push fait avec le jeton du workflow ne déclenche pas d'autre workflow : on les lance.
-          for w in ci-backend.yml ci-frontend.yml; do gh workflow run "$w" --ref "sync/$tag"; done
-          gh pr create --base openpaperless --head "sync/$tag" \
-            --title "Base Paperless-ngx $tag" \
-            --body "Fusion automatique de la version amont $tag (base précédente ${{ steps.v.outputs.base }}). Vérifier les essais backend et frontend lancés sur sync/$tag avant de fusionner."
-      - name: Issue de conflit
-        if: steps.merge.outputs.conflict == 'true'
-        run: |
-          tag="${{ steps.v.outputs.latest }}"
-          {
-            echo "La fusion de Paperless-ngx $tag dans openpaperless est en conflit."
-            echo
-            echo "Fichiers :"
-            sed 's/^/- `/; s/$/`/' conflicts.txt
-          } > body.md
-          gh issue create --title "Conflit de mise à jour vers Paperless-ngx $tag" --body-file body.md
-          exit 1
+          if [ "$(gh pr list --head "$branch" --state open --json number --jq 'length')" -eq 0 ]; then
+            # A push made with the workflow token triggers no other workflow: start the tests.
+            for w in ci-backend.yml ci-frontend.yml; do gh workflow run "$w" --ref "$branch"; done
+            gh pr create --base openpaperless --head "$branch" --title "$title_pr" \
+              --body "Automatic merge of upstream release $latest (previous base $base). Check the backend and frontend tests started on $branch before merging."
+          else
+            echo "pull request already open"
+          fi
