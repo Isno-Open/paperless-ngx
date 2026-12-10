@@ -354,6 +354,13 @@
             </li>
             @if (permissionsService.isAdmin()) {
               <li class="nav-item app-link">
+                <a class="nav-link" routerLink="connectors" routerLinkActive="active" (click)="closeMenu()" ngbPopover="Connectors"
+                  i18n-ngbPopover [disablePopover]="!slimSidebarPopoversEnabled" placement="end" container="body"
+                  triggers="mouseenter:mouseleave" popoverClass="popover-slim">
+                  <pngx-bs-icon class="me-2" name="receipt"></pngx-bs-icon><span class="nav-link-label"><ng-container i18n>Connectors</ng-container></span>
+                </a>
+              </li>
+              <li class="nav-item app-link">
                 <a class="nav-link" routerLink="logs" routerLinkActive="active" (click)="closeMenu()" ngbPopover="Logs"
                   i18n-ngbPopover [disablePopover]="!slimSidebarPopoversEnabled" placement="end" container="body"
                   triggers="mouseenter:mouseleave" popoverClass="popover-slim">

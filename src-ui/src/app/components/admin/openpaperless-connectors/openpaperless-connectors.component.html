@@ -1,0 +1,75 @@
+<pngx-page-header
+  title="Connectors"
+  i18n-title
+  info="Fetch invoices from customer portals with OpenPaperless. Credentials are stored encrypted by the OpenPaperless service."
+  i18n-info>
+</pngx-page-header>
+
+@if (error()) {
+  <div class="alert alert-danger">{{ error() }}</div>
+}
+@if (loading()) {
+  <div class="d-flex align-items-center">
+    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+    <ng-container i18n>Loading...</ng-container>
+  </div>
+}
+
+<ul class="list-group">
+  @for (c of connectors(); track c.id) {
+    <li class="list-group-item" [attr.data-connector]="c.id">
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" [id]="'enable-' + c.id"
+            [checked]="c.enabled" [disabled]="!c.configured" (change)="toggle(c, $any($event.target).checked)">
+          <label class="form-check-label fw-bold" [for]="'enable-' + c.id">{{ c.name }}</label>
+        </div>
+        <span class="badge text-bg-light">{{ c.category }}</span>
+        <span class="text-muted small">
+          @if (!c.configured) {
+            <ng-container i18n>No credentials yet</ng-container>
+          } @else if (c.running) {
+            <span class="spinner-border spinner-border-sm me-1" role="status"></span><ng-container i18n>Running</ng-container>
+          } @else if (c.last_run) {
+            @if (c.last_run.ok) {
+              <span class="text-success">&#10003;</span> <ng-container i18n>Last run {{ c.last_run.at | date: 'short' }}</ng-container>
+            } @else {
+              <span class="text-danger" [title]="c.last_run.message"><ng-container i18n>Failed {{ c.last_run.at | date: 'short' }}</ng-container></span>
+            }
+          }
+        </span>
+        <span class="small" i18n>{{ c.invoices }} invoices</span>
+        <div class="ms-auto btn-group btn-group-sm">
+          <button class="btn btn-outline-secondary" type="button" (click)="edit(c)" i18n>Credentials</button>
+          <button class="btn btn-outline-primary" type="button" (click)="run(c)" [disabled]="!c.configured || c.running" i18n>Run now</button>
+        </div>
+      </div>
+
+      @if (c.code_prompt) {
+        <form class="alert alert-warning mt-3 mb-0 d-flex flex-wrap align-items-center gap-2" (ngSubmit)="sendCode(c)">
+          <span class="me-2">{{ c.code_prompt }}</span>
+          <input class="form-control form-control-sm w-auto" name="code" autocomplete="one-time-code" inputmode="numeric"
+            [(ngModel)]="codeInput[c.id]" i18n-placeholder placeholder="Security code">
+          <button class="btn btn-sm btn-warning" type="submit" i18n>Send code</button>
+        </form>
+      }
+
+      @if (editing() === c.id) {
+        <form class="row g-2 mt-2" (ngSubmit)="saveCredentials(c)">
+          @for (key of c.credentials; track key) {
+            <div class="col-md-4">
+              <label class="form-label small" [for]="c.id + '-' + key">{{ key }}</label>
+              <input class="form-control form-control-sm" [id]="c.id + '-' + key" [name]="key"
+                [type]="isSecret(key) ? 'password' : 'text'" autocomplete="off"
+                [(ngModel)]="credentialInput[c.id][key]"
+                i18n-placeholder placeholder="Unchanged if empty">
+            </div>
+          }
+          <div class="col-md-4 d-flex align-items-end">
+            <button class="btn btn-sm btn-primary" type="submit" i18n>Save</button>
+          </div>
+        </form>
+      }
+    </li>
+  }
+</ul>
