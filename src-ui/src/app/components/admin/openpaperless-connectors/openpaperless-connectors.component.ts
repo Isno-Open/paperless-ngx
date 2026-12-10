@@ -18,6 +18,7 @@ import {
   switchMap,
   takeUntil,
 } from 'rxjs'
+import { Results } from 'src/app/data/results'
 import { CorrespondentService } from 'src/app/services/rest/correspondent.service'
 import { DocumentTypeService } from 'src/app/services/rest/document-type.service'
 import { GroupService } from 'src/app/services/rest/group.service'
@@ -190,7 +191,7 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
   }
 
   private loadChoices(): void {
-    const names = (r: { results: { id: number; name?: string }[] }) =>
+    const names = <T extends { id?: number; name?: string }>(r: Results<T>) =>
       r.results.map((o) => ({ id: o.id, name: o.name ?? String(o.id) }))
     forkJoin({
       correspondents: this.correspondentService.listAll().pipe(map(names)),
