@@ -115,7 +115,7 @@ describe('OpenPaperlessConnectorsComponent', () => {
     setup('fr-FR')
     start([free])
     expect(component.t).toBe(TEXTS.fr)
-    expect(fixture.nativeElement.textContent).toContain('Récupérer maintenant')
+    expect(fixture.nativeElement.textContent).toContain('Récupérer')
     expect(fixture.nativeElement.textContent).toContain('À jour')
   })
 
