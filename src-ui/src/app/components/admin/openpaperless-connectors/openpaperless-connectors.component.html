@@ -30,7 +30,7 @@
           </div>
 
           <div class="d-flex align-items-baseline gap-3 flex-wrap">
-            <div><span class="fs-3 fw-bold">{{ c.invoices }}</span> <span class="text-muted">{{ t.documents }}</span></div>
+            <div><span class="fs-3 fw-bold">{{ c.invoices }}</span>&nbsp;<span class="text-muted">{{ t.documents }}</span></div>
             @if (c.invoices) {
               <a class="small" routerLink="/documents" [queryParams]="documentsQuery(c)">{{ t.seeDocuments }}</a>
             }
@@ -89,28 +89,28 @@
             <form class="border rounded p-2 d-flex flex-column gap-2" (ngSubmit)="saveClassification(c)" data-panel="classification">
               @if (choices(); as ch) {
                 <div class="row g-2">
-                  <div class="col-sm-6">
+                  <div class="col-12">
                     <label class="form-label small mb-0">{{ t.correspondent }}</label>
                     <select class="form-select form-select-sm" name="correspondent" [(ngModel)]="classificationInput[c.id].correspondent">
                       <option [ngValue]="null">{{ t.defaultCorrespondent }}</option>
                       @for (o of ch.correspondents; track o.id) { <option [ngValue]="o.id">{{ o.name }}</option> }
                     </select>
                   </div>
-                  <div class="col-sm-6">
+                  <div class="col-12">
                     <label class="form-label small mb-0">{{ t.documentType }}</label>
                     <select class="form-select form-select-sm" name="document_type" [(ngModel)]="classificationInput[c.id].document_type">
                       <option [ngValue]="null">{{ t.defaultDocumentType }} {{ c.document_type }}</option>
                       @for (o of ch.documentTypes; track o.id) { <option [ngValue]="o.id">{{ o.name }}</option> }
                     </select>
                   </div>
-                  <div class="col-sm-6">
+                  <div class="col-12">
                     <label class="form-label small mb-0">{{ t.storagePath }}</label>
                     <select class="form-select form-select-sm" name="storage_path" [(ngModel)]="classificationInput[c.id].storage_path">
                       <option [ngValue]="null">{{ t.byDefault }}</option>
                       @for (o of ch.storagePaths; track o.id) { <option [ngValue]="o.id">{{ o.name }}</option> }
                     </select>
                   </div>
-                  <div class="col-sm-6">
+                  <div class="col-12">
                     <label class="form-label small mb-0">{{ t.owner }}</label>
                     <select class="form-select form-select-sm" name="owner" [(ngModel)]="classificationInput[c.id].owner">
                       <option [ngValue]="null">{{ t.defaultOwner }}</option>
@@ -136,7 +136,7 @@
                     { key: 'change_users', label: t.changeUsers, list: ch.users },
                     { key: 'change_groups', label: t.changeGroups, list: ch.groups }
                   ]; track field.key) {
-                    <div class="col-sm-6">
+                    <div class="col-12">
                       <label class="form-label small mb-0">{{ field.label }}</label>
                       <select multiple class="form-select form-select-sm" [name]="field.key" size="3" [(ngModel)]="$any(classificationInput[c.id])[field.key]">
                         @for (o of field.list; track o.id) { <option [ngValue]="o.id">{{ o.name }}</option> }
