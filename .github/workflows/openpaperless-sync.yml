@@ -18,17 +18,30 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
-      # Pushing upstream changes to .github/workflows needs a token with the "workflow"
-      # permission, which github.token never has. See OPENPAPERLESS.md.
-      PUSH_TOKEN: ${{ secrets.SYNC_TOKEN }}
       UPSTREAM: paperless-ngx/paperless-ngx
+      HAS_SYNC_APP: ${{ secrets.SYNC_APP_PRIVATE_KEY != '' }}
     steps:
+      # Pushing upstream changes to .github/workflows needs the "workflow" permission, which
+      # github.token never has. A GitHub App token (one hour, renewed from its key, nothing to
+      # rotate) is preferred; a personal SYNC_TOKEN still works. See OPENPAPERLESS.md.
+      - name: Token of the sync GitHub App
+        id: app
+        if: env.HAS_SYNC_APP == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-workflows: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: openpaperless
           fetch-depth: 0
           persist-credentials: false
       - name: Sync with the latest upstream release
+        env:
+          PUSH_TOKEN: ${{ steps.app.outputs.token || secrets.SYNC_TOKEN }}
         run: |
           set -euo pipefail
           latest=$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)
@@ -43,7 +56,7 @@ jobs:
           title_issue="Merge conflict with Paperless-ngx $latest"
           remote="https://x-access-token:${PUSH_TOKEN:-$GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           if [ -z "${PUSH_TOKEN:-}" ] && ! git diff --quiet "$base" "$latest" -- .github/workflows 2>/dev/null; then
-            echo "::warning::upstream changes .github/workflows: the push will fail without the SYNC_TOKEN secret"
+            echo "::warning::upstream changes .github/workflows: the push will fail without the sync GitHub App (or a SYNC_TOKEN secret)"
           fi
           git config user.name "openpaperless-sync"
           git config user.email "openpaperless-sync@users.noreply.github.com"
