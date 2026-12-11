@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common'
+import { HttpStatusCode } from '@angular/common/http'
 import {
   Component,
   LOCALE_ID,
@@ -10,13 +11,18 @@ import {
 import { FormsModule } from '@angular/forms'
 import { RouterModule } from '@angular/router'
 import {
+  EMPTY,
+  Observable,
   Subject,
+  catchError,
   forkJoin,
   interval,
   map,
+  of,
   startWith,
   switchMap,
   takeUntil,
+  throwError,
 } from 'rxjs'
 import { Results } from 'src/app/data/results'
 import { CorrespondentService } from 'src/app/services/rest/correspondent.service'
@@ -112,22 +118,25 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
   codeInput: Record<string, string> = {}
 
   ngOnInit(): void {
+    // An error on one refresh must not stop the next ones: the service may be restarting.
     interval(REFRESH_MS)
       .pipe(
         startWith(0),
-        switchMap(() => this.service.list()),
+        switchMap(() =>
+          this.service.list().pipe(
+            catchError((e) => {
+              this.error.set(e.error?.detail ?? this.t.unreachable)
+              this.loading.set(false)
+              return EMPTY
+            })
+          )
+        ),
         takeUntil(this.unsubscribe)
       )
-      .subscribe({
-        next: (list) => {
-          this.connectors.set(list)
-          this.error.set(null)
-          this.loading.set(false)
-        },
-        error: (e) => {
-          this.error.set(e.error?.detail ?? this.t.unreachable)
-          this.loading.set(false)
-        },
+      .subscribe((list) => {
+        this.connectors.set(list)
+        this.error.set(null)
+        this.loading.set(false)
       })
   }
 
@@ -182,8 +191,9 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
         : current.tags.length
           ? 'chosen'
           : 'none'
-    if (!this.choices()) this.loadChoices()
     this.toggle(`${c.id}:classification`)
+    // After the toggle: a failed load closes the panel it was opened for.
+    if (!this.choices()) this.loadChoices()
   }
 
   private toggle(key: string): void {
@@ -193,20 +203,40 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
   private loadChoices(): void {
     const names = <T extends { id?: number; name?: string }>(r: Results<T>) =>
       r.results.map((o) => ({ id: o.id, name: o.name ?? String(o.id) }))
+    // Each list on its own: a staff user may lack the right to read users or groups; the
+    // other fields must stay editable, with that list simply empty. Any other error (network,
+    // service restarting) is not cached: the lists stay unread and reopening retries.
+    const orEmpty = (list: Observable<{ id: number; name: string }[]>) =>
+      list.pipe(
+        catchError((e) =>
+          e?.status === HttpStatusCode.Forbidden
+            ? of([] as { id: number; name: string }[])
+            : throwError(() => e)
+        )
+      )
     forkJoin({
-      correspondents: this.correspondentService.listAll().pipe(map(names)),
-      documentTypes: this.documentTypeService.listAll().pipe(map(names)),
-      tags: this.tagService.listAll().pipe(map(names)),
-      storagePaths: this.storagePathService.listAll().pipe(map(names)),
-      users: this.userService
-        .listAll()
-        .pipe(
-          map((r) => r.results.map((u) => ({ id: u.id, name: u.username })))
-        ),
-      groups: this.groupService.listAll().pipe(map(names)),
+      correspondents: orEmpty(
+        this.correspondentService.listAll().pipe(map(names))
+      ),
+      documentTypes: orEmpty(
+        this.documentTypeService.listAll().pipe(map(names))
+      ),
+      tags: orEmpty(this.tagService.listAll().pipe(map(names))),
+      storagePaths: orEmpty(this.storagePathService.listAll().pipe(map(names))),
+      users: orEmpty(
+        this.userService
+          .listAll()
+          .pipe(
+            map((r) => r.results.map((u) => ({ id: u.id, name: u.username })))
+          )
+      ),
+      groups: orEmpty(this.groupService.listAll().pipe(map(names))),
     }).subscribe({
       next: (choices) => this.choices.set(choices),
-      error: (e) => this.toastService.showError(this.t.choicesFailed, e),
+      error: (e) => {
+        this.panel.set(null)
+        this.toastService.showError(this.t.choicesFailed, e)
+      },
     })
   }
 
@@ -235,10 +265,19 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
     })
   }
 
-  setEnabled(c: OpenPaperlessConnector, enabled: boolean): void {
+  setEnabled(
+    c: OpenPaperlessConnector,
+    enabled: boolean,
+    input?: HTMLInputElement
+  ): void {
     this.service.setEnabled(c.id, enabled).subscribe({
       next: (updated) => this.replace(updated),
-      error: (e) => this.toastService.showError(this.t.saveFailed, e),
+      error: (e) => {
+        // The browser already flipped the switch; the model did not change, so Angular will
+        // not repaint it: put it back by hand.
+        if (input) input.checked = c.enabled
+        this.toastService.showError(this.t.saveFailed, e)
+      },
     })
   }
 
