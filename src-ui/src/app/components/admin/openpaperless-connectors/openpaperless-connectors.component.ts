@@ -43,6 +43,13 @@ import { TEXTS, Texts } from './openpaperless-texts'
 /** Refresh period while the page is open: a running connector may ask for an action. */
 const REFRESH_MS = 5000
 
+/** Why the relay could not answer: the codes of openpaperless_connectors.views.RelayError. */
+export enum RelayError {
+  notConfigured = 'not_configured',
+  unreachable = 'unreachable',
+  tokenRefused = 'token_refused',
+}
+
 /** What a card shows at a glance, from the most to the least urgent. */
 export enum CardState {
   action = 'action',
@@ -52,6 +59,18 @@ export enum CardState {
   idle = 'idle',
   unconfigured = 'unconfigured',
   disabled = 'disabled',
+}
+
+/** The keys of Texts that hold a plain sentence. */
+type Sentence = {
+  [K in keyof Texts]: Texts[K] extends string ? K : never
+}[keyof Texts]
+
+/** The page's own text for each relay error, in the user's language. */
+export const RELAY_TEXT: Record<RelayError, Sentence> = {
+  [RelayError.notConfigured]: 'notConfigured',
+  [RelayError.unreachable]: 'unreachable',
+  [RelayError.tokenRefused]: 'tokenRefused',
 }
 
 export const STATE_CLASS: Record<CardState, string> = {
@@ -125,7 +144,7 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
         switchMap(() =>
           this.service.list().pipe(
             catchError((e) => {
-              this.error.set(e.error?.detail ?? this.t.unreachable)
+              this.error.set(this.relayMessage(e))
               this.loading.set(false)
               return EMPTY
             })
@@ -194,6 +213,14 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
     this.toggle(`${c.id}:classification`)
     // After the toggle: a failed load closes the panel it was opened for.
     if (!this.choices()) this.loadChoices()
+  }
+
+  /** The relay's error in the user's language; a service answer without code, as it came. */
+  private relayMessage(e: { error?: { code?: string; detail?: string } }): string {
+    const relay = Object.values(RelayError).find((r) => r === e.error?.code)
+    return relay
+      ? this.t[RELAY_TEXT[relay]]
+      : (e.error?.detail ?? this.t.unreachable)
   }
 
   private toggle(key: string): void {

@@ -17,7 +17,7 @@ invoices from the customer portals of utilities and service providers.
 ## Image
 
 The `openpaperless-image` workflow publishes `ghcr.io/isno-open/paperless-ngx` for amd64 and
-arm64 on every push to `openpaperless`, with three tags: `latest`, the Paperless-ngx release
+arm64 once the backend tests have passed on a new commit of `openpaperless`, with three tags: `latest`, the Paperless-ngx release
 it is built on (from `.openpaperless-base`, e.g. `3.5.1`), and that release plus the commit
 (`3.5.1-abc1234`) to pin an exact build. It replaces Paperless-ngx's own image in a
 `docker-compose.yml`: same volumes, same settings. Upstream's `ci-docker.yml` stays

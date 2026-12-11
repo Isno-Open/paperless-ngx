@@ -3,10 +3,13 @@ name: openpaperless-image
 # Our own file, not upstream's ci-docker.yml (disabled here): the weekly sync never conflicts on it.
 # Tags: latest, the Paperless-ngx release it is built on (.openpaperless-base, e.g. 3.5.1),
 # and that release plus the commit, to pin an exact build. See OPENPAPERLESS.md.
+# Published only after the backend tests passed on the same commit: a sync that breaks
+# Paperless must not reach `latest`. (The Angular build runs inside the image build.)
 on:
-  push:
-    branches:
-      - openpaperless
+  workflow_run:
+    workflows: ["Backend Tests"]
+    types: [completed]
+    branches: [openpaperless]
   pull_request:
     branches:
       - openpaperless
@@ -14,7 +17,7 @@ on:
       - .github/workflows/openpaperless-image.yml
   workflow_dispatch:
 concurrency:
-  group: openpaperless-image-${{ github.ref }}
+  group: openpaperless-image-${{ github.event.workflow_run.head_branch || github.ref }}
   cancel-in-progress: true
 env:
   REGISTRY: ghcr.io
@@ -22,6 +25,7 @@ env:
 jobs:
   build:
     name: Build ${{ matrix.arch }}
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     strategy:
       fail-fast: true
       matrix:
@@ -42,6 +46,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The commit the tests passed on, not the branch head at the time this run starts.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Paperless-ngx release this branch is built on
         id: version
         run: |
@@ -111,9 +117,10 @@ jobs:
       - name: Create the manifest list and push
         env:
           VERSION: ${{ needs.build.outputs.version }}
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
-          short=$(cut -c1-7 <<< "$GITHUB_SHA")
+          short=$(cut -c1-7 <<< "$COMMIT")
           refs=()
           for f in /tmp/digests/digest-*.txt; do refs+=("${IMAGE}@$(cat "$f")"); done
           [ "${#refs[@]}" -eq 2 ] || { echo "::error::expected 2 digests, got ${#refs[@]}"; exit 1; }

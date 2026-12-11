@@ -7,6 +7,8 @@ export interface Texts {
   info: string
   loading: string
   unreachable: string
+  notConfigured: string
+  tokenRefused: string
   states: Record<string, string>
   documents: string
   seeDocuments: string
@@ -55,6 +57,10 @@ export const TEXTS: Record<'fr' | 'en', Texts> = {
     info: 'Récupère les factures et documents dans les espaces clients de vos fournisseurs, avec OpenPaperless. Les identifiants sont gardés chiffrés par le service.', // codespell:ignore espaces
     loading: 'Chargement…',
     unreachable: 'OpenPaperless est injoignable.',
+    notConfigured:
+      'OpenPaperless n’est pas configuré : réglez OPENPAPERLESS_URL et OPENPAPERLESS_API_TOKEN.',
+    tokenRefused:
+      'OpenPaperless refuse le jeton : OPENPAPERLESS_API_TOKEN doit être le même des deux côtés.',
     states: {
       action: 'Action demandée',
       running: 'En cours',
@@ -109,6 +115,10 @@ export const TEXTS: Record<'fr' | 'en', Texts> = {
     info: 'Fetch invoices and documents from your providers’ customer portals with OpenPaperless. Credentials are stored encrypted by the service.',
     loading: 'Loading…',
     unreachable: 'OpenPaperless is unreachable.',
+    notConfigured:
+      'OpenPaperless is not configured: set OPENPAPERLESS_URL and OPENPAPERLESS_API_TOKEN.',
+    tokenRefused:
+      'OpenPaperless refused the token: OPENPAPERLESS_API_TOKEN must be the same on both sides.',
     states: {
       action: 'Action needed',
       running: 'Running',
