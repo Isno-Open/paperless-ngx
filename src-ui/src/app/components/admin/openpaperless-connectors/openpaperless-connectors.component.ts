@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common'
+import { HttpStatusCode } from '@angular/common/http'
 import {
   Component,
   LOCALE_ID,
@@ -21,6 +22,7 @@ import {
   startWith,
   switchMap,
   takeUntil,
+  throwError,
 } from 'rxjs'
 import { Results } from 'src/app/data/results'
 import { CorrespondentService } from 'src/app/services/rest/correspondent.service'
@@ -189,8 +191,9 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
         : current.tags.length
           ? 'chosen'
           : 'none'
-    if (!this.choices()) this.loadChoices()
     this.toggle(`${c.id}:classification`)
+    // After the toggle: a failed load closes the panel it was opened for.
+    if (!this.choices()) this.loadChoices()
   }
 
   private toggle(key: string): void {
@@ -201,9 +204,16 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
     const names = <T extends { id?: number; name?: string }>(r: Results<T>) =>
       r.results.map((o) => ({ id: o.id, name: o.name ?? String(o.id) }))
     // Each list on its own: a staff user may lack the right to read users or groups; the
-    // other fields must stay editable, with that list simply empty.
+    // other fields must stay editable, with that list simply empty. Any other error (network,
+    // service restarting) is not cached: the lists stay unread and reopening retries.
     const orEmpty = (list: Observable<{ id: number; name: string }[]>) =>
-      list.pipe(catchError(() => of([] as { id: number; name: string }[])))
+      list.pipe(
+        catchError((e) =>
+          e?.status === HttpStatusCode.Forbidden
+            ? of([] as { id: number; name: string }[])
+            : throwError(() => e)
+        )
+      )
     forkJoin({
       correspondents: orEmpty(
         this.correspondentService.listAll().pipe(map(names))
@@ -221,7 +231,13 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
           )
       ),
       groups: orEmpty(this.groupService.listAll().pipe(map(names))),
-    }).subscribe((choices) => this.choices.set(choices))
+    }).subscribe({
+      next: (choices) => this.choices.set(choices),
+      error: (e) => {
+        this.panel.set(null)
+        this.toastService.showError(this.t.choicesFailed, e)
+      },
+    })
   }
 
   saveCredentials(c: OpenPaperlessConnector): void {

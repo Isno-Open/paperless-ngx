@@ -380,6 +380,22 @@ describe('OpenPaperlessConnectorsComponent', () => {
     expect(component.choices().tags).toEqual([{ id: 3, name: 'Abonnements' }])
   })
 
+  it('retries the lists after a transient failure', () => {
+    setup()
+    const users = jest
+      .spyOn(TestBed.inject(UserService), 'listAll')
+      .mockReturnValueOnce(throwError(() => ({ status: 503 })))
+    jest.spyOn(toast, 'showError').mockImplementation(() => {})
+    start([free])
+    component.openClassification(free)
+    expect(component.choices()).toBeNull()
+    expect(component.panel()).toBeNull()
+    expect(toast.showError).toHaveBeenCalled()
+    users.mockReturnValue(results([{ id: 1, username: 'olivier' }]))
+    component.openClassification(free)
+    expect(component.choices().users).toEqual([{ id: 1, name: 'olivier' }])
+  })
+
   it('hides secret values', () => {
     setup()
     start([free])
