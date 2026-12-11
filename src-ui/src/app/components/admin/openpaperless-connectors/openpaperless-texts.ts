@@ -52,7 +52,7 @@ export interface Texts {
 export const TEXTS: Record<'fr' | 'en', Texts> = {
   fr: {
     title: 'Connecteurs',
-    info: 'Récupère les factures et documents dans les espaces clients de vos fournisseurs, avec OpenPaperless. Les identifiants sont gardés chiffrés par le service.',
+    info: 'Récupère les factures et documents dans les espaces clients de vos fournisseurs, avec OpenPaperless. Les identifiants sont gardés chiffrés par le service.', // codespell:ignore espaces
     loading: 'Chargement…',
     unreachable: 'OpenPaperless est injoignable.',
     states: {
