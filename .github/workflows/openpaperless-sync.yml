@@ -1,0 +1,79 @@
+name: openpaperless-sync
+# Proposes updating the openpaperless branch to the latest Paperless-ngx release.
+# See OPENPAPERLESS.md.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+concurrency:
+  group: openpaperless-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # Pushing upstream changes to .github/workflows needs a token with the "workflow"
+      # permission, which github.token never has. See OPENPAPERLESS.md.
+      PUSH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+      UPSTREAM: paperless-ngx/paperless-ngx
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: openpaperless
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sync with the latest upstream release
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)
+          base=$(cat .openpaperless-base)
+          echo "upstream $latest, base $base"
+          if [ "$latest" = "$base" ]; then
+            echo "up to date"
+            exit 0
+          fi
+          branch="sync/$latest"
+          title_pr="Paperless-ngx $latest"
+          title_issue="Merge conflict with Paperless-ngx $latest"
+          remote="https://x-access-token:${PUSH_TOKEN:-$GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if [ -z "${PUSH_TOKEN:-}" ] && ! git diff --quiet "$base" "$latest" -- .github/workflows 2>/dev/null; then
+            echo "::warning::upstream changes .github/workflows: the push will fail without the SYNC_TOKEN secret"
+          fi
+          git config user.name "openpaperless-sync"
+          git config user.email "openpaperless-sync@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            # A previous run already pushed the merge: reuse it instead of rebuilding it.
+            echo "reusing $branch"
+          else
+            git fetch --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$latest:refs/tags/$latest"
+            git checkout -b "$branch"
+            if ! git merge --no-edit "$latest"; then
+              files=$(git diff --name-only --diff-filter=U | sed 's/^/- `/; s/$/`/')
+              git merge --abort
+              existing=$(gh issue list --state open --search "in:title \"$title_issue\"" --json number --jq 'length')
+              if [ "$existing" -eq 0 ]; then
+                printf 'Merging Paperless-ngx %s into openpaperless conflicts.\n\nFiles:\n%s\n' "$latest" "$files" > body.md
+                gh issue create --title "$title_issue" --body-file body.md
+              else
+                echo "conflict issue already open"
+              fi
+              exit 1
+            fi
+            echo "$latest" > .openpaperless-base
+            git commit -am "Paperless-ngx $latest"
+            git push "$remote" "$branch"
+          fi
+          if [ "$(gh pr list --head "$branch" --state open --json number --jq 'length')" -eq 0 ]; then
+            # A push made with the workflow token triggers no other workflow: start the tests.
+            for w in ci-backend.yml ci-frontend.yml; do gh workflow run "$w" --ref "$branch"; done
+            gh pr create --base openpaperless --head "$branch" --title "$title_pr" \
+              --body "Automatic merge of upstream release $latest (previous base $base). Check the backend and frontend tests started on $branch before merging."
+          else
+            echo "pull request already open"
+          fi
