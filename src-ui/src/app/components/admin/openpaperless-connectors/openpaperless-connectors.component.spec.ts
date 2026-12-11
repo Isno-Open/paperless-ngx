@@ -174,6 +174,23 @@ describe('OpenPaperlessConnectorsComponent', () => {
     })
   })
 
+  it('shows relay errors in the page language, not the English detail', () => {
+    setup()
+    jest.spyOn(service, 'list').mockReturnValue(
+      throwError(() => ({
+        error: {
+          detail: 'OpenPaperless refused OPENPAPERLESS_API_TOKEN.',
+          code: 'token_refused',
+        },
+      }))
+    )
+    fixture = TestBed.createComponent(OpenPaperlessConnectorsComponent)
+    component = fixture.componentInstance
+    fixture.detectChanges()
+    expect(component.error()).toBe(component.t.tokenRefused)
+    expect(component.error()).not.toContain('refused OPENPAPERLESS')
+  })
+
   it('shows the service error', () => {
     setup()
     jest.spyOn(service, 'list').mockReturnValue(
