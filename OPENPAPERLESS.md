@@ -26,9 +26,10 @@ latest Paperless-ngx release with `.openpaperless-base`. When upstream is newer:
 
 When an upstream release changes files under `.github/workflows/`, GitHub refuses the
 push made with the workflow's own token. Preferred: a GitHub App installed on this
-repository with **Contents** and **Workflows** in read and write, its ID and private key
-stored as the Actions secrets `SYNC_APP_ID` and `SYNC_APP_PRIVATE_KEY`; its tokens last one
-hour and renew themselves. Fallback: a fine-grained personal access token with the same two
+repository with **Contents**, **Workflows**, **Pull requests** and **Issues** in read and
+write, its client ID and private key stored as the Actions secrets `SYNC_APP_CLIENT_ID` and
+`SYNC_APP_PRIVATE_KEY`; its tokens last one hour and renew themselves. The App also opens the
+pull request (or the conflict issue): an organization may forbid `github.token` to do so. Fallback: a fine-grained personal access token with the same two
 permissions as `SYNC_TOKEN`. Without either, the workflow warns and that push fails.
 
 Each run is idempotent: an existing `sync/<release>` branch is reused, an existing pull
