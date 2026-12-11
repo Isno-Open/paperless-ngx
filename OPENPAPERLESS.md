@@ -25,9 +25,11 @@ latest Paperless-ngx release with `.openpaperless-base`. When upstream is newer:
 3. if the merge conflicts, it opens one issue listing the conflicting files.
 
 When an upstream release changes files under `.github/workflows/`, GitHub refuses the
-push made with the workflow's own token. Store a fine-grained personal access token with
-**Contents: read and write** and **Workflows: read and write** on this repository as the
-Actions secret `SYNC_TOKEN`; without it, the workflow warns and that push fails.
+push made with the workflow's own token. Preferred: a GitHub App installed on this
+repository with **Contents** and **Workflows** in read and write, its ID and private key
+stored as the Actions secrets `SYNC_APP_ID` and `SYNC_APP_PRIVATE_KEY`; its tokens last one
+hour and renew themselves. Fallback: a fine-grained personal access token with the same two
+permissions as `SYNC_TOKEN`. Without either, the workflow warns and that push fails.
 
 Each run is idempotent: an existing `sync/<release>` branch is reused, an existing pull
 request or conflict issue is not duplicated.
