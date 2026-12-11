@@ -100,4 +100,6 @@ jobs:
           fi
           # Merged by GitHub only when the required checks of openpaperless are green (branch
           # protection). Code already released by Paperless-ngx, checked by our tests.
-          gh pr merge "$branch" --auto --merge
+          # Same token as the push (App, else the SYNC_TOKEN fallback): github.token may not
+          # be allowed to turn on auto-merge.
+          GH_TOKEN="${PUSH_TOKEN:-$GH_TOKEN}" gh pr merge "$branch" --auto --merge
