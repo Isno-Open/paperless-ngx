@@ -1,6 +1,7 @@
 import { NgModule } from '@angular/core'
 import { RouterModule, Routes } from '@angular/router'
 import { ConfigComponent } from './components/admin/config/config.component'
+import { OpenPaperlessConnectorsComponent } from './components/admin/openpaperless-connectors/openpaperless-connectors.component'
 import { LogsComponent } from './components/admin/logs/logs.component'
 import { SettingsComponent } from './components/admin/settings/settings.component'
 import { TasksComponent } from './components/admin/tasks/tasks.component'
@@ -173,6 +174,15 @@ export const routes: Routes = [
         path: 'storagepaths',
         redirectTo: '/attributes/storagepaths',
         pathMatch: 'full',
+      },
+      {
+        path: 'connectors',
+        component: OpenPaperlessConnectorsComponent,
+        canActivate: [PermissionsGuard],
+        data: {
+          requireAdmin: true,
+          componentName: 'OpenPaperlessConnectorsComponent',
+        },
       },
       {
         path: 'logs',
