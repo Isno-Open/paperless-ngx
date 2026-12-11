@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 
 import httpx
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -53,6 +54,9 @@ def relay(method: str, path: str, payload: dict | None = None) -> Response:
     return Response({"detail": r.text}, status=r.status_code)
 
 
+# A relay to the OpenPaperless service, used by the Connectors page only: it has no
+# serializer of its own and is kept out of Paperless' public API schema.
+@extend_schema(exclude=True)
 class OpenPaperlessViewSet(ViewSet):
     permission_classes = (IsAuthenticated, PaperlessAdminPermissions)
     lookup_value_regex = "[a-z0-9-]+"
