@@ -1,0 +1,122 @@
+name: openpaperless-image
+# Publishes the Paperless-ngx image with the Connectors page: ghcr.io/isno-open/paperless-ngx.
+# Our own file, not upstream's ci-docker.yml (disabled here): the weekly sync never conflicts on it.
+# Tags: latest, the Paperless-ngx release it is built on (.openpaperless-base, e.g. 3.5.1),
+# and that release plus the commit, to pin an exact build. See OPENPAPERLESS.md.
+on:
+  push:
+    branches:
+      - openpaperless
+  pull_request:
+    branches:
+      - openpaperless
+    paths:
+      - .github/workflows/openpaperless-image.yml
+  workflow_dispatch:
+concurrency:
+  group: openpaperless-image-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  REGISTRY: ghcr.io
+  IMAGE: ghcr.io/isno-open/paperless-ngx
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            arch: amd64
+            platform: linux/amd64
+          - runner: ubuntu-26.04-arm
+            arch: arm64
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Paperless-ngx release this branch is built on
+        id: version
+        run: |
+          set -euo pipefail
+          base=$(tr -d '[:space:]' < .openpaperless-base)
+          [[ "$base" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::.openpaperless-base: '$base'"; exit 1; }
+          echo "version=${base#v}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Maximize space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+      - name: Build, and push by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ matrix.platform }}
+          build-args: |
+            PNGX_TAG_VERSION=${{ steps.version.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Paperless-ngx with the OpenPaperless Connectors page
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=${{ github.event_name != 'pull_request' }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}/cache:${{ matrix.arch }}
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,mode=max,ref={0}/cache:{1}', env.IMAGE, matrix.arch) || '' }}
+      - name: Export digest
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p /tmp/digests
+          echo "${{ steps.build.outputs.digest }}" > "/tmp/digests/digest-${{ matrix.arch }}.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: digest-${{ matrix.arch }}
+          path: /tmp/digests/digest-${{ matrix.arch }}.txt
+          if-no-files-found: error
+          retention-days: 1
+          archive: false
+
+  manifest:
+    name: Publish the multi-arch image
+    runs-on: ubuntu-26.04
+    needs: build
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: /tmp/digests
+          pattern: digest-*.txt
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create the manifest list and push
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          short=$(cut -c1-7 <<< "$GITHUB_SHA")
+          refs=()
+          for f in /tmp/digests/digest-*.txt; do refs+=("${IMAGE}@$(cat "$f")"); done
+          [ "${#refs[@]}" -eq 2 ] || { echo "::error::expected 2 digests, got ${#refs[@]}"; exit 1; }
+          docker buildx imagetools create \
+            -t "${IMAGE}:latest" -t "${IMAGE}:${VERSION}" -t "${IMAGE}:${VERSION}-${short}" "${refs[@]}"
+          docker buildx imagetools inspect "${IMAGE}:${VERSION}-${short}"
