@@ -8,6 +8,7 @@ this relay. See OPENPAPERLESS.md at the repository root.
 from __future__ import annotations
 
 import os
+from enum import StrEnum
 
 import httpx
 from drf_spectacular.utils import extend_schema
@@ -22,6 +23,16 @@ from documents.permissions import PaperlessAdminPermissions
 TIMEOUT_SECONDS = 30
 NOT_CONFIGURED = "OpenPaperless is not configured: set OPENPAPERLESS_URL and OPENPAPERLESS_API_TOKEN."
 UNREACHABLE = "OpenPaperless is unreachable."
+TOKEN_REFUSED = "OpenPaperless refused OPENPAPERLESS_API_TOKEN."
+
+
+class RelayError(StrEnum):
+    """Why the relay could not answer. The Connectors page shows its own text for each code,
+    in the user's language; `detail` stays in English for the logs."""
+
+    not_configured = "not_configured"
+    unreachable = "unreachable"
+    token_refused = "token_refused"
 
 
 def service() -> tuple[str, str] | None:
@@ -35,7 +46,7 @@ def relay(method: str, path: str, payload: dict | None = None) -> Response:
     target = service()
     if target is None:
         return Response(
-            {"detail": NOT_CONFIGURED},
+            {"detail": NOT_CONFIGURED, "code": RelayError.not_configured},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
     url, token = target
@@ -48,7 +59,16 @@ def relay(method: str, path: str, payload: dict | None = None) -> Response:
             timeout=TIMEOUT_SECONDS,
         )
     except httpx.HTTPError:
-        return Response({"detail": UNREACHABLE}, status=status.HTTP_502_BAD_GATEWAY)
+        return Response(
+            {"detail": UNREACHABLE, "code": RelayError.unreachable},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+    if r.status_code == status.HTTP_401_UNAUTHORIZED:
+        # Not relayed as 401: Paperless' own pages would take it for an expired session.
+        return Response(
+            {"detail": TOKEN_REFUSED, "code": RelayError.token_refused},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
     if r.headers.get("content-type", "").startswith("application/json"):
         return Response(r.json(), status=r.status_code)
     return Response({"detail": r.text}, status=r.status_code)

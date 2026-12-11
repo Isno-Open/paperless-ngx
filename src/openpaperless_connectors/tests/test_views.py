@@ -97,6 +97,7 @@ class TestOpenPaperlessRelay:
         monkeypatch.delenv("OPENPAPERLESS_URL", raising=False)
         response = admin_client.get(ENDPOINT)
         assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert response.data["code"] == "not_configured"
 
     def test_unreachable(
         self,
@@ -109,6 +110,18 @@ class TestOpenPaperlessRelay:
         httpx_mock.add_exception(httpx.ConnectError("refused"))
         response = admin_client.get(ENDPOINT)
         assert response.status_code == status.HTTP_502_BAD_GATEWAY
+        assert response.data["code"] == "unreachable"
+
+    def test_a_refused_token_is_not_a_paperless_logout(
+        self,
+        admin_client: APIClient,
+        httpx_mock: HTTPXMock,
+        configured: None,
+    ) -> None:
+        httpx_mock.add_response(status_code=401, text="refused")
+        response = admin_client.get(ENDPOINT)
+        assert response.status_code == status.HTTP_502_BAD_GATEWAY
+        assert response.data["code"] == "token_refused"
 
     def test_regular_user_is_refused(
         self,
