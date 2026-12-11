@@ -14,6 +14,15 @@ invoices from the customer portals of utilities and service providers.
 
 `.openpaperless-base` holds the Paperless-ngx release `openpaperless` is built on.
 
+## Image
+
+The `openpaperless-image` workflow publishes `ghcr.io/isno-open/paperless-ngx` for amd64 and
+arm64 on every push to `openpaperless`, with three tags: `latest`, the Paperless-ngx release
+it is built on (from `.openpaperless-base`, e.g. `3.5.1`), and that release plus the commit
+(`3.5.1-abc1234`) to pin an exact build. It replaces Paperless-ngx's own image in a
+`docker-compose.yml`: same volumes, same settings. Upstream's `ci-docker.yml` stays
+disabled and untouched, so the sync never conflicts on it.
+
 ## Following upstream releases
 
 The `openpaperless-sync` workflow runs every Monday (or on demand) and compares the
@@ -26,9 +35,10 @@ latest Paperless-ngx release with `.openpaperless-base`. When upstream is newer:
 
 When an upstream release changes files under `.github/workflows/`, GitHub refuses the
 push made with the workflow's own token. Preferred: a GitHub App installed on this
-repository with **Contents** and **Workflows** in read and write, its ID and private key
-stored as the Actions secrets `SYNC_APP_ID` and `SYNC_APP_PRIVATE_KEY`; its tokens last one
-hour and renew themselves. Fallback: a fine-grained personal access token with the same two
+repository with **Contents**, **Workflows**, **Pull requests** and **Issues** in read and
+write, its client ID and private key stored as the Actions secrets `SYNC_APP_CLIENT_ID` and
+`SYNC_APP_PRIVATE_KEY`; its tokens last one hour and renew themselves. The App also opens the
+pull request (or the conflict issue): an organization may forbid `github.token` to do so. Fallback: a fine-grained personal access token with the same two
 permissions as `SYNC_TOKEN`. Without either, the workflow warns and that push fails.
 
 Each run is idempotent: an existing `sync/<release>` branch is reused, an existing pull
