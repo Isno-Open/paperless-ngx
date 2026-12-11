@@ -216,7 +216,9 @@ export class OpenPaperlessConnectorsComponent implements OnInit, OnDestroy {
   }
 
   /** The relay's error in the user's language; a service answer without code, as it came. */
-  private relayMessage(e: { error?: { code?: string; detail?: string } }): string {
+  private relayMessage(e: {
+    error?: { code?: string; detail?: string }
+  }): string {
     const relay = Object.values(RelayError).find((r) => r === e.error?.code)
     return relay
       ? this.t[RELAY_TEXT[relay]]

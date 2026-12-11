@@ -118,7 +118,7 @@ class TestOpenPaperlessRelay:
         httpx_mock: HTTPXMock,
         configured: None,
     ) -> None:
-        httpx_mock.add_response(status_code=401, text="jeton invalide")
+        httpx_mock.add_response(status_code=401, text="refused")
         response = admin_client.get(ENDPOINT)
         assert response.status_code == status.HTTP_502_BAD_GATEWAY
         assert response.data["code"] == "token_refused"

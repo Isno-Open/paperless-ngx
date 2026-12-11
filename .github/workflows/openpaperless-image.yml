@@ -25,7 +25,9 @@ env:
 jobs:
   build:
     name: Build ${{ matrix.arch }}
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # Only after a PUSH to this repository's openpaperless branch passed its tests: a pull
+    # request from a fork with a branch of the same name must never publish.
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
     strategy:
       fail-fast: true
       matrix:
@@ -93,7 +95,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           archive: false
-
   manifest:
     name: Publish the multi-arch image
     runs-on: ubuntu-26.04
