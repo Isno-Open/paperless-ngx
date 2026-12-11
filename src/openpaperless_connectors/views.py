@@ -68,6 +68,10 @@ class OpenPaperlessViewSet(ViewSet):
     def enabled(self, request, pk=None):
         return relay("PUT", f"/{pk}/enabled", request.data)
 
+    @action(detail=True, methods=["put"])
+    def classification(self, request, pk=None):
+        return relay("PUT", f"/{pk}/classification", request.data)
+
     @action(detail=True, methods=["post"])
     def run(self, request, pk=None):
         return relay("POST", f"/{pk}/run")

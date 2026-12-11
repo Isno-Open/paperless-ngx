@@ -73,6 +73,26 @@ class TestOpenPaperlessRelay:
         assert r.status_code == status.HTTP_409_CONFLICT
         assert r.data["detail"] == "aucun code attendu pour ce connecteur"
 
+    def test_classification_is_relayed(
+        self,
+        admin_client: APIClient,
+        httpx_mock: HTTPXMock,
+        configured: None,
+    ) -> None:
+        httpx_mock.add_response(
+            method="PUT",
+            url=f"{SERVICE}/api/connectors/free/classification",
+            match_json={"tags": [3], "owner": 1},
+            json={"id": "free", "classification": {"tags": [3], "owner": 1}},
+        )
+        r = admin_client.put(
+            f"{ENDPOINT}free/classification/",
+            {"tags": [3], "owner": 1},
+            format="json",
+        )
+        assert r.status_code == status.HTTP_200_OK
+        assert r.data["classification"]["tags"] == [3]
+
     def test_not_configured(self, admin_client: APIClient, monkeypatch) -> None:
         monkeypatch.delenv("OPENPAPERLESS_URL", raising=False)
         response = admin_client.get(ENDPOINT)
