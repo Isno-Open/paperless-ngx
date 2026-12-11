@@ -3,7 +3,8 @@ name: openpaperless-sync
 # See OPENPAPERLESS.md.
 on:
   schedule:
-    - cron: "17 6 * * 1"
+    # Every day: a Paperless-ngx release reaches the image within a day.
+    - cron: "17 6 * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -93,7 +94,10 @@ jobs:
               for w in ci-backend.yml ci-frontend.yml; do gh workflow run "$w" --ref "$branch"; done
             fi
             gh pr create --base openpaperless --head "$branch" --title "$title_pr" \
-              --body "Automatic merge of upstream release $latest (previous base $base). Check the backend and frontend tests started on $branch before merging."
+              --body "Automatic merge of upstream release $latest (previous base $base). Merged automatically once the required checks pass (backend, frontend, lint); the image is then published. A red check leaves it open for a human."
           else
             echo "pull request already open"
           fi
+          # Merged by GitHub only when the required checks of openpaperless are green (branch
+          # protection). Code already released by Paperless-ngx, checked by our tests.
+          gh pr merge "$branch" --auto --merge

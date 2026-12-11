@@ -25,12 +25,14 @@ disabled and untouched, so the sync never conflicts on it.
 
 ## Following upstream releases
 
-The `openpaperless-sync` workflow runs every Monday (or on demand) and compares the
+The `openpaperless-sync` workflow runs every day (or on demand) and compares the
 latest Paperless-ngx release with `.openpaperless-base`. When upstream is newer:
 
 1. it creates `sync/<release>` from `openpaperless` and merges the upstream tag into it;
 2. if the merge is clean, it pushes the branch, starts the backend and frontend tests on
-   it, and opens a pull request into `openpaperless`;
+   it, opens a pull request into `openpaperless` and turns on auto-merge: GitHub merges it
+   once the required checks (Backend CI Gate, Frontend CI Gate, Linting via prek) pass, and
+   the image is published. A red check leaves the pull request open for a human;
 3. if the merge conflicts, it opens one issue listing the conflicting files.
 
 When an upstream release changes files under `.github/workflows/`, GitHub refuses the
