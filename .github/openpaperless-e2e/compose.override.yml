@@ -1,0 +1,21 @@
+# End-to-end test only, applied on top of OpenPaperless' own deploy/docker-compose.yml (fetched
+# from that repository, never copied here: one compose file, one owner).
+#
+# Two changes, nothing else:
+# - Paperless runs the image built from the commit under test, not the published one;
+# - the OpenPaperless service sits on an INTERNAL network with Paperless only: it cannot reach
+#   the Internet, so the test can save credentials and enable a connector without any request
+#   ever leaving for a real provider's portal.
+services:
+  webserver:
+    image: ${E2E_IMAGE:?set by the workflow}
+    networks:
+      - default
+      - sandbox
+  openpaperless:
+    ports: !reset []
+    networks: !override
+      - sandbox
+networks:
+  sandbox:
+    internal: true
