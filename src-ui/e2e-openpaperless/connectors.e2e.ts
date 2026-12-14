@@ -78,7 +78,14 @@ test('the Connectors page drives the OpenPaperless service', async ({
     .getByRole('button', { name: t.save, exact: true })
     .click()
   await expect(toggle).toBeEnabled()
+  // The reload below must come after the service answered, or it would race the request.
+  const enabled = page.waitForResponse(
+    (r) =>
+      r.request().method() === 'PUT' &&
+      new URL(r.url()).pathname === `/api/openpaperless/${target.id}/enabled/`
+  )
   await toggle.check()
+  expect((await enabled).status()).toBe(200)
   await expect(toggle).toBeChecked()
 
   // 5. After a reload the page shows what the service kept, not what it remembered itself.
