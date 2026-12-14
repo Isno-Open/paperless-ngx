@@ -91,10 +91,10 @@ jobs:
             # A push made with the workflow token triggers no other workflow: start the tests.
             # A push made with the App token already triggers them.
             if [ -z "${APP_TOKEN:-}" ]; then
-              for w in ci-backend.yml ci-frontend.yml; do gh workflow run "$w" --ref "$branch"; done
+              for w in ci-backend.yml ci-frontend.yml openpaperless-e2e.yml; do gh workflow run "$w" --ref "$branch"; done
             fi
             gh pr create --base openpaperless --head "$branch" --title "$title_pr" \
-              --body "Automatic merge of upstream release $latest (previous base $base). Merged automatically once the required checks pass (backend, frontend, lint); the image is then published. A red check leaves it open for a human."
+              --body "Automatic merge of upstream release $latest (previous base $base). Merged automatically once the required checks pass (backend, frontend, lint, OpenPaperless end-to-end); the image is then published. A red check leaves it open for a human."
           else
             echo "pull request already open"
           fi
